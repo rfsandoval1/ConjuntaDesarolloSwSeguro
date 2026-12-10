@@ -1,0 +1,11 @@
+{
+  "name": "secureshop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SecureShop: microservicios de usuarios, productos y órdenes",
+  "scripts": {
+    "test": "node --test",
+    "seed": "node scripts/seed.js"
+  },
+  "dependencies": { "pg": "^8.13.1" }
+}
