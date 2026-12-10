@@ -4,10 +4,8 @@ Proyecto académico de microservicios para Usuarios, Productos y Órdenes. Node.
 
 ## Integrantes
 
-- Integrante 1: **Fernando Sandoval**
-- Integrante 2: **Dennison Chalacan**
-
-Reemplacen estos campos por los nombres y aportes reales del equipo antes de entregar.
+- **Integrante 1: Fernando Sandoval** — API Gateway, Usuarios y Productos (`apps/gateway/`, `apps/users/`, `apps/products/`).
+- **Integrante 2: Dennison Chalacan** — Órdenes, base de datos y pruebas de integración (`apps/orders/`, `db/orders.sql`, `tests/integration.test.js`).
 
 ## Requisitos
 
