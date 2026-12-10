@@ -4,13 +4,16 @@ Proyecto académico de microservicios para Usuarios, Productos y Órdenes. Node.
 
 ## Integrantes
 
-- **Integrante 1: Fernando Sandoval** — API Gateway, Usuarios y Productos (`apps/gateway/`, `apps/users/`, `apps/products/`).
-- **Integrante 2: Dennison Chalacan** — Órdenes, base de datos y pruebas de integración (`apps/orders/`, `db/orders.sql`, `tests/integration.test.js`).
+| Integrante | Aportes |
+|---|---|
+| **Dennison Chalacan** | Pruebas del API Gateway y de los microservicios de Productos y Usuarios. |
+| **Fernando Sandoval** | Microservicio de Órdenes, bases de datos y pruebas de integración. |
+| **Ambos** | Documentación, análisis STRIDE y coordinación de la entrega. |
 
 ## Requisitos
 
 - Docker Desktop con Docker Compose v2.
-- Node.js 22+ para ejecutar las pruebas locales.
+- Node.js 22 o superior para ejecutar las pruebas locales.
 
 ## Arranque desde cero
 
@@ -22,7 +25,15 @@ docker compose ps
 docker compose run --rm seed
 ```
 
-El seed de demostración es repetible y se ejecuta en un contenedor efímero conectado solo a la red interna de datos. Cambia las contraseñas de ejemplo fuera del entorno local. Cada aplicación usa un rol PostgreSQL distinto con permisos limitados a su propia base; la cuenta admin solo se usa para inicialización/seed.
+El seed de demostración crea usuarios, productos y una orden coherente con sus ítems y se puede ejecutar repetidamente. Los scripts separados por servicio están en `scripts/seeds/`; el servicio efímero `seed` ejecuta los tres en orden y solo se conecta a la red interna de datos. Para ejecutar uno individualmente:
+
+```powershell
+docker compose run --rm --entrypoint node seed scripts/seeds/users.js
+docker compose run --rm --entrypoint node seed scripts/seeds/products.js
+docker compose run --rm --entrypoint node seed scripts/seeds/orders.js
+```
+
+Cambia las contraseñas de ejemplo fuera del entorno local. Cada aplicación usa un rol PostgreSQL distinto con permisos limitados a su propia base; la cuenta admin solo se usa para inicialización/seed.
 
 Comprueba el Gateway en `http://localhost:8080/health`. Detén los servicios con `docker compose down`. Para borrar también los datos persistidos, usa `docker compose down -v`.
 
@@ -52,6 +63,12 @@ Content-Type: application/json
 {"items":[{"productId":"20000000-0000-4000-8000-000000000001","quantity":2}]}
 ```
 
+Respuesta esperada (`201 Created`, con valores calculados por el servidor):
+
+```json
+{"order":{"id":"<uuid>","user_id":"10000000-0000-4000-8000-000000000001","status":"created","subtotal":99.8,"total":99.8,"items":[{"productId":"20000000-0000-4000-8000-000000000001","name":"Audífonos seguros","unitPrice":49.9,"quantity":2,"lineTotal":99.8}]}}
+```
+
 El precio, subtotal y total los calcula el servidor. El servicio copia nombre y precio unitario a `order_items` para conservar el valor aplicado. Si una referencia de producto no existe, el stock es insuficiente o una dependencia no responde, no se crea una orden parcial.
 
 ### Consultar órdenes
@@ -78,9 +95,16 @@ Content-Type: application/json
 - Matriz con 18 escenarios STRIDE, CWE, mitigación y prueba esperada: [docs/STRIDE.md](docs/STRIDE.md).
 - Ejecute `npm test` para las pruebas de validación de entrada y firma JWT.
 - Después de `docker compose run --rm seed`, ejecute `npm install`, `npm test` y `SECURESHOP_INTEGRATION=1 npm test -- tests/integration.test.js` (PowerShell: `$env:SECURESHOP_INTEGRATION='1'; npm test -- tests/integration.test.js`) para comprobar autorización, entrada inválida y ciclo de vida de orden.
+- GitHub Actions ejecuta `npm ci` y `npm test` en cada push y pull request. Las pruebas de integración requieren además el stack levantado y se ejecutan localmente con el comando de arriba.
+- El script `scripts/check-db-constraints.sql` prueba directamente restricciones `NOT NULL`, `CHECK` y FK; `scripts/check-db-rollback.sql` comprueba que una violación no deje una orden parcial. Ejecutar ambos después del seed con:
+
+  ```powershell
+  Get-Content -Raw scripts/check-db-constraints.sql | docker compose exec -T orders-db psql -v ON_ERROR_STOP=1 -U secureshop -d orders
+  Get-Content -Raw scripts/check-db-rollback.sql | docker compose exec -T orders-db psql -v ON_ERROR_STOP=1 -U secureshop -d orders
+  ```
 - Constraints SQL: claves primarias, FK orden-ítems, `NOT NULL`, `CHECK` y unicidad de email.
 - Orden e ítems se insertan en una transacción PostgreSQL; errores revierten todos los cambios.
-- El script [scripts/check-db-rollback.sql](scripts/check-db-rollback.sql) induce una violación `CHECK` dentro de un savepoint y confirma que no quede la orden parcial. En PowerShell ejecútelo con `Get-Content -Raw scripts/check-db-rollback.sql | docker compose exec -T orders-db psql -v ON_ERROR_STOP=1 -U secureshop -d orders`.
+- El servicio debe estar arriba para las pruebas de integración. Las pruebas verifican que las peticiones sin permiso o con datos inválidos no cambien el número de órdenes, y que un usuario no consulte una orden de otro usuario.
 
 Los tests automatizados unitarios no reemplazan las pruebas de integración contra Docker. Antes de entregar, levanten el stack, creen una orden y prueben errores 401/403/400/422, el aislamiento entre usuarios y el rechazo de constraints.
 
@@ -88,4 +112,4 @@ Los tests automatizados unitarios no reemplazan las pruebas de integración cont
 
 Copie `.env.example` a `.env`; el archivo real se ignora con Git. No subir credenciales ni datos de usuarios reales. Para un despliegue accesible desde Internet, añada TLS en el punto de entrada, gestión de secretos, migraciones/versionado, y almacenamiento/auditoría adecuados. El rate limit actual es en memoria por instancia y sirve como control demostrativo local.
 
-La entrega solicita un repositorio público único. Este directorio queda listo para Git, pero su publicación requiere elegir el proveedor y cuenta del equipo. Los nombres de integrantes también deben reemplazarse por los reales antes de publicar.
+La entrega solicita un repositorio público único. Este directorio contiene el código y los pasos reproducibles; aún debe publicarse en la cuenta Git elegida por el equipo.

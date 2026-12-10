@@ -88,6 +88,7 @@ services:
     depends_on:
       users-db: { condition: service_healthy }
       products-db: { condition: service_healthy }
+      orders-db: { condition: service_healthy }
     networks: [data]
 volumes:
   users-data: {}

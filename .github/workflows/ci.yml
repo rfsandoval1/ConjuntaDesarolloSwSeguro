@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start stack and seed demo data
+        run: |
+          cp .env.example .env
+          docker compose up --build -d
+          docker compose run --rm seed
+      - name: Wait for the API dependencies
+        run: |
+          for attempt in {1..30}; do
+            status=$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"email":"cliente@demo.local","password":"Customer-demo-2026!"}' http://localhost:8080/auth/login)
+            if [ "$status" = "200" ]; then exit 0; fi
+            sleep 2
+          done
+          echo 'Users, Products y Orders no estuvieron listos a tiempo.'
+          exit 1
+      - name: Run unit tests
+        run: npm test
+      - run: SECURESHOP_INTEGRATION=1 npm test -- tests/integration.test.js
+      - name: Verify database constraints and transaction rollback
+        run: |
+          docker compose exec -T orders-db psql -v ON_ERROR_STOP=1 -U secureshop -d orders < scripts/check-db-constraints.sql
+          docker compose exec -T orders-db psql -v ON_ERROR_STOP=1 -U secureshop -d orders < scripts/check-db-rollback.sql
+          docker compose logs orders | grep '"event":"order.created"'
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
